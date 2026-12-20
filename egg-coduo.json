@@ -1,0 +1,50 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": "https://raw.githubusercontent.com/YoungCR/coduo-egg/main/egg-coduo.json"
+    },
+    "name": "Call of Duty: United Offensive",
+    "author": "14373034+YoungCR@users.noreply.github.com",
+    "description": "The original Call of Duty: United Offensive 1.51b Linux dedicated server. Requires x86-64 with 32-bit x86 support.",
+    "features": [],
+    "docker_images": {
+        "Debian Bookworm (x86-64 with i386 libraries)": "ghcr.io/pterodactyl/games:source_bookworm"
+    },
+    "file_denylist": [],
+    "startup": "LD_LIBRARY_PATH=/home/container/lib exec ./coduo_lnxded +set fs_basepath /home/container +set fs_homepath /home/container +set dedicated 2 +set sv_punkbuster 0 +set net_ip 0.0.0.0 +set net_port {{SERVER_PORT}} +set sv_maxclients {{MAX_PLAYERS}} +exec server.cfg +map {{START_MAP}}",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"gamename: CoD:United Offensive\"}",
+        "logs": "{}",
+        "stop": "quit"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/sh\nset -eu\n\nif [ \"$(uname -m)\" != x86_64 ]; then\n    echo \"CoD:UO requires an x86-64 node with 32-bit x86 execution enabled.\" >&2\n    exit 1\nfi\n\ncd /mnt/server\nstage=$(mktemp -d \"$PWD/.coduo-install.XXXXXX\")\ntrap 'rm -rf \"$stage\"' EXIT\ntrap 'exit 1' HUP INT TERM\n\ndownload() {\n    url=$1\n    file=$2\n    digest=$3\n    wget -O \"$stage/$file\" \"$url\"\n    (cd \"$stage\" && printf '%s  %s\\n' \"$digest\" \"$file\" | sha256sum -c -)\n}\n\ndownload 'https://linuxgsm.download/CallOfDutyUnitedOffensive/coduo-1.51b-linux-i386-linuxgsm-20261102.tar.xz' \\\n    server.tar.xz 138e3ee38c9f5fa2d05342657a6e6df474c67885ef677eaea9422043cf5e5f24\ndownload 'https://raw.githubusercontent.com/georou/coduo-selinux/07f5bbba2537c7f7b9e456f93470d18c41658659/gcc3-libs.tar.bz2' \\\n    gcc3.tar.bz2 534c72f40b6b529aaf17f3a18a73452203ad587462a8a3eb1e363815fba0362c\n\ntar -xoJf \"$stage/server.tar.xz\" --no-same-permissions\nchmod 755 coduo_lnxded\nmkdir -p lib\ntar -xjOf \"$stage/gcc3.tar.bz2\" libstdc++.so.5.0.3 > \"$stage/libstdc++.so.5\"\nchmod 644 \"$stage/libstdc++.so.5\"\nmv -f \"$stage/libstdc++.so.5\" lib/libstdc++.so.5\n\nif [ ! -e uo/server.cfg ]; then\n    cat > \"$stage/server.cfg\" <<'CFG'\nset sv_hostname \"Call of Duty: United Offensive\"\nset g_gametype \"tdm\"\nset sv_mapRotation \"gametype tdm map mp_cassino gametype tdm map mp_foy\"\nset g_log \"games_mp.log\"\nset g_logsync \"2\"\nCFG\n    mv \"$stage/server.cfg\" uo/server.cfg\nfi\necho \"Installed CoD:UO Linux dedicated server 1.51b.\"\n",
+            "container": "alpine:3.23",
+            "entrypoint": "sh"
+        }
+    },
+    "variables": [
+        {
+            "name": "Player slots",
+            "description": "Maximum simultaneous players.",
+            "env_variable": "MAX_PLAYERS",
+            "default_value": "20",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Starting map",
+            "description": "Map loaded at startup. Use the map's internal name, for example mp_cassino.",
+            "env_variable": "START_MAP",
+            "default_value": "mp_cassino",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64|regex:/^[A-Za-z0-9_]+$/",
+            "field_type": "text"
+        }
+    ]
+}
